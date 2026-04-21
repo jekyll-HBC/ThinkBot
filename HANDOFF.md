@@ -50,17 +50,55 @@ Result: SUCCESS
 Steps executed: 1, Retries: 0
 ```
 
-### 第四步：如果 ManiSkill3 接口不匹配
+### 第四步：对接真实 ManiSkill3 接口（必做）
 
-`env/scene.py` 和 `env/primitives.py` 是最可能需要调整的地方。
+这是最重要的一步。`env/scene.py` 和 `env/primitives.py` 目前用的是占位符接口，**必须替换成 ManiSkill3 真实 API**。
 
-**`env/scene.py` 的问题：**
-- `make_scene()` 用的是 `PickCube-v1` 任务，实际场景可能需要换成其他任务名
-- `get_scene_description()` 假设 `env.objects` 是一个字典，键为物体名，值有 `.color` 和 `.pose.p` 属性。如果 ManiSkill3 的实际 API 不同，需要修改这里
+#### env/scene.py 需要修改的地方
 
-**`env/primitives.py` 的问题：**
-- `pick/place/push` 目前调用 `env.robot.grasp/place/push`，这是占位符
-- 需要替换成 ManiSkill3 实际的控制 API（查阅 ManiSkill3 文档中的 `step()` 接口）
+`make_scene()` 目前用 `PickCube-v1`，这是 ManiSkill3 内置的单物体任务。如果课程要求多物体桌面场景，需要换任务名或自定义场景。先用这个命令确认可用任务：
+
+```python
+import mani_skill.envs  # 注册所有环境
+import gymnasium as gym
+# 查看所有可用任务
+from mani_skill.utils.registration import REGISTERED_ENVS
+print(list(REGISTERED_ENVS.keys()))
+```
+
+`get_scene_description()` 假设 `env.objects` 是字典。ManiSkill3 真实的物体访问方式是：
+
+```python
+# ManiSkill3 真实 API 示例（替换 get_scene_description 里的逻辑）
+obs, _ = env.reset()
+# obs 是一个字典，包含 agent 状态、物体位置等
+# 物体位置通常在 obs["extra"] 或 obs["object_pose"] 里
+# 具体键名取决于任务，运行后 print(obs.keys()) 查看
+```
+
+**建议做法**：先 `print(obs)` 看清楚观测空间结构，再修改 `get_scene_description()` 从 obs 里提取物体名称和位置。
+
+#### env/primitives.py 需要修改的地方
+
+`pick/place/push` 目前调用 `env.robot.grasp/place/push`，这些方法不存在。ManiSkill3 用 `env.step(action)` 控制机器人，action 是一个连续向量（末端执行器位姿增量）。
+
+**最简单的对接方式**是用 ManiSkill3 的高层 motion planning API：
+
+```python
+# ManiSkill3 提供了 motionplanning 示例，路径：
+# mani_skill/examples/motionplanning/
+# 参考 pick_and_place.py 里的 solve() 函数
+
+# pick 的大致实现：
+def pick(env, object_name: str) -> bool:
+    # 1. 从 env 获取物体位姿
+    # 2. 调用 motion planner 移动到物体上方
+    # 3. 闭合夹爪
+    # 4. 返回是否成功（检查夹爪是否夹住物体）
+    ...
+```
+
+参考文档：https://maniskill.readthedocs.io/en/latest/user_guide/demos/motion_planning.html
 
 ### 第五步：录制演示视频
 
