@@ -32,3 +32,6 @@ eval_results.json
 
 # macOS
 .DS_Store
+
+# Debian packages
+*.deb

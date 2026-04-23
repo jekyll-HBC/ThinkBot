@@ -3,7 +3,9 @@ Usage:
   python main.py --instruction "Put the red cube on the blue plate"
   python main.py --evaluate
 """
+import mani_skill.envs
 import argparse
+import os
 import json
 from env.scene import make_scene, get_scene_description
 from planner.client import DeepSeekClient
@@ -54,16 +56,23 @@ def main():
     parser.add_argument("--instruction", type=str, help="Single instruction to execute")
     parser.add_argument("--evaluate", action="store_true", help="Run full evaluation on 30 instructions")
     parser.add_argument("--seed", type=int, default=0, help="Random seed for scene")
+    parser.add_argument("--sim-backend", default="cpu", choices=["cpu", "gpu"],
+                        help="Physics simulation backend (default: cpu, safe for WSL2)")
+    parser.add_argument("--record", action="store_true",
+                        help="Record episode to episode.mp4")
     args = parser.parse_args()
+
+    os.environ["MANISKILL_SIM_BACKEND"] = args.sim_backend
 
     client = DeepSeekClient()
     system_prompt = build_system_prompt()
 
     if args.instruction:
-        env = make_scene(seed=args.seed)
+        env = make_scene(seed=args.seed, record=args.record)
         scene_desc = get_scene_description(env)
         print(f"Scene:\n{scene_desc}\n")
         result = run_instruction(env, client, args.instruction, system_prompt, scene_desc)
+        env._env.close() if hasattr(env, '_env') else env.close()
         print(f"Result: {'SUCCESS' if result['success'] else 'FAILED'}")
         print(f"Steps executed: {result['steps_executed']}, Retries: {result['retries']}")
 
