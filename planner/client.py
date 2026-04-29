@@ -23,4 +23,6 @@ class DeepSeekClient:
             messages=messages,
             temperature=0.0,
         )
-        return parse_plan(response.choices[0].message.content)
+        raw = response.choices[0].message.content
+        print(f"[LLM RAW] {raw[:300]}")
+        return parse_plan(raw)

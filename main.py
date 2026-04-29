@@ -59,20 +59,38 @@ def main():
     parser.add_argument("--sim-backend", default="cpu", choices=["cpu", "gpu"],
                         help="Physics simulation backend (default: cpu, safe for WSL2)")
     parser.add_argument("--record", action="store_true",
-                        help="Record episode to episode.mp4")
+                        help="Record episode to videos/episode_<timestamp>.mp4")
     args = parser.parse_args()
 
     os.environ["MANISKILL_SIM_BACKEND"] = args.sim_backend
 
+    # Initialize client and test connection BEFORE creating environment
     client = DeepSeekClient()
     system_prompt = build_system_prompt()
 
+    # Test API connection early
+    print("Testing API connection...")
+    try:
+        test_plan = client.plan(
+            system_prompt,
+            "Scene:\nObjects in the scene:\n  - test_obj (red) at position (x=0.00, y=0.00, z=0.00)\n\nInstruction: Pick up test_obj\n\nRespond with the JSON action plan.",
+            failure_context=None
+        )
+        print("API connection OK\n")
+    except Exception as e:
+        print(f"API connection FAILED: {e}\n")
+        return
+
     if args.instruction:
-        env = make_scene(seed=args.seed, record=args.record)
+        from datetime import datetime
+        video_path = f"videos/episode_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4" if args.record else "episode.mp4"
+        env = make_scene(seed=args.seed, record=args.record, video_path=video_path)
         scene_desc = get_scene_description(env)
         print(f"Scene:\n{scene_desc}\n")
-        result = run_instruction(env, client, args.instruction, system_prompt, scene_desc)
-        env._env.close() if hasattr(env, '_env') else env.close()
+        result = run_instruction(env, client, args.instruction, system_prompt, scene_desc, seed=args.seed)
+        if args.record:
+            env.save_video(video_path)
+        env.close()
         print(f"Result: {'SUCCESS' if result['success'] else 'FAILED'}")
         print(f"Steps executed: {result['steps_executed']}, Retries: {result['retries']}")
 
